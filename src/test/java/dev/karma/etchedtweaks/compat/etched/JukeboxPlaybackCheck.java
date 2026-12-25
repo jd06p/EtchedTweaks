@@ -25,7 +25,7 @@ public final class JukeboxPlaybackCheck {
         return bytes.array();
     }
     public static void main(String[] args)throws Exception {
-        var tag=JsonParser.parseString(Files.readString(Path.of("src/main/resources/data/sophisticatedbackpacks/tags/items/upgrade.json"))).getAsJsonObject();
+        var tag=JsonParser.parseString(Files.readString(Path.of("src/main/resources/data/sophisticatedbackpacks/tags/item/upgrade.json"))).getAsJsonObject();
         check(!tag.get("replace").getAsBoolean()&&tag.getAsJsonArray("values").size()==2,"Tag must append only the two jukebox items");
         check("sophisticatedbackpacks:advanced_jukebox_upgrade".equals(JukeboxUpgradeCompat.counterpart("backpack","sophisticatedstorage:advanced_jukebox_upgrade")),"Advanced alias");
         check(JukeboxUpgradeCompat.counterpart("chest","sophisticatedstorage:advanced_jukebox_upgrade")==null,"Storage behavior changed");

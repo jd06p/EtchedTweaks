@@ -41,7 +41,7 @@ public final class EtchedCompatCheck {
         });
         check(requests.equals(List.of("mp3", "hls", "https://example.invalid/music/list.m3u8")));
         check(urls.get(0).toString().equals("https://example.invalid/music/1.mp3") && urls.size() == 2);
-        URL base = new URL("https://example.invalid/a.m3u8");
+        URL base = java.net.URI.create("https://example.invalid/a.m3u8").toURL();
         fails(() -> SoundCloudAudio.playlist(base, text("#EXTM3U\n1.mp3\n")));
         fails(() -> SoundCloudAudio.playlist(base, text("#EXTM3U\n#EXT-X-ENDLIST\n")));
         fails(() -> SoundCloudAudio.playlist(base, text("#EXTM3U\n#EXT-X-KEY:METHOD=AES-128\n1.mp3\n#EXT-X-ENDLIST")));
@@ -68,15 +68,15 @@ public final class EtchedCompatCheck {
             Files.writeString(audio, "<html>not audio</html>"); fails(() -> SoundCloudAudio.validate(audio, 0));
             fails(() -> SoundCloudAac.decode(audio,0));
         } finally { Files.deleteIfExists(audio); }
-        method("etched-3.0.4.jar", "gg/moonflower/etched/common/sound/download/SoundCloudSource", "lambda$resolveUrl$1", "(Lgg/moonflower/etched/api/util/DownloadProgressListener;Ljava/net/Proxy;Lcom/google/gson/JsonObject;)Ljava/util/List;");
-        method("etched-3.0.4.jar", "gg/moonflower/etched/common/sound/download/SoundCloudSource", "get", "(Ljava/lang/String;Lgg/moonflower/etched/api/util/DownloadProgressListener;Ljava/net/Proxy;IZ)Ljava/io/InputStream;");
-        method("etched-3.0.4.jar", "gg/moonflower/etched/common/sound/download/SoundCloudSource", "resolve", "(Ljava/lang/String;Lgg/moonflower/etched/api/util/DownloadProgressListener;Ljava/net/Proxy;Lgg/moonflower/etched/common/sound/download/SourceRequest;)Ljava/lang/Object;");
-        method("etched-3.0.4.jar", "gg/moonflower/etched/common/sound/download/SoundCloudSource", "resolveTracks", "(Ljava/lang/String;Lgg/moonflower/etched/api/util/DownloadProgressListener;Ljava/net/Proxy;)Ljava/util/List;");
-        method("etched-3.0.4.jar", "gg/moonflower/etched/common/menu/EtchingMenu", "setupResultSlot", "()V");
-        method("etched-3.0.4.jar", "gg/moonflower/etched/api/sound/download/SoundSourceManager", "getAudioSource", "(Ljava/lang/String;Lgg/moonflower/etched/api/util/DownloadProgressListener;Ljava/net/Proxy;Lgg/moonflower/etched/api/sound/source/AudioSource$AudioFileType;)Ljava/util/concurrent/CompletableFuture;");
+        method("etched-5.1.0.jar", "gg/moonflower/etched/common/sound/download/SoundCloudSource", "resolveUrl", "(Ljava/lang/String;Lgg/moonflower/etched/api/util/DownloadProgressListener;Ljava/net/Proxy;)Ljava/util/List;");
+        method("etched-5.1.0.jar", "gg/moonflower/etched/common/sound/download/SoundCloudSource", "get", "(Ljava/lang/String;Lgg/moonflower/etched/api/util/DownloadProgressListener;Ljava/net/Proxy;IZ)Ljava/io/InputStream;");
+        method("etched-5.1.0.jar", "gg/moonflower/etched/common/sound/download/SoundCloudSource", "resolve", "(Ljava/lang/String;Lgg/moonflower/etched/api/util/DownloadProgressListener;Ljava/net/Proxy;Lgg/moonflower/etched/common/sound/download/SourceRequest;)Ljava/lang/Object;");
+        method("etched-5.1.0.jar", "gg/moonflower/etched/common/sound/download/SoundCloudSource", "resolveTracks", "(Ljava/lang/String;Lgg/moonflower/etched/api/util/DownloadProgressListener;Ljava/net/Proxy;)Ljava/util/List;");
+        method("etched-5.1.0.jar", "gg/moonflower/etched/common/menu/EtchingMenu", "setupResultSlot", "()V");
+        method("etched-5.1.0.jar", "gg/moonflower/etched/api/sound/download/SoundSourceManager", "getAudioSource", "(Ljava/lang/String;Lgg/moonflower/etched/api/util/DownloadProgressListener;Ljava/net/Proxy;Lgg/moonflower/etched/api/sound/source/AudioSource$AudioFileType;)Ljava/util/concurrent/CompletableFuture;");
         String core = "net/p3pp3rf1y/sophisticatedcore/upgrades/jukebox/ServerStorageSoundHandler";
-        method("sophisticatedcore-1.20.1-1.3.74.2217.jar", core, "removeSoundInfo", "(Lnet/minecraft/server/level/ServerLevel;Ljava/util/UUID;Z)V");
-        method("sophisticatedcore-1.20.1-1.3.74.2217.jar", core, "sendStopMessage", "(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/phys/Vec3;Ljava/util/UUID;)V");
+        method("sophisticatedcore-1.21.1-1.5.52.2544.jar", core, "removeSoundInfo", "(Lnet/minecraft/world/level/Level;Ljava/util/UUID;Z)V");
+        method("sophisticatedcore-1.21.1-1.5.52.2544.jar", core, "sendStopMessage", "(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/phys/Vec3;Ljava/util/UUID;)V");
         System.out.println("Etched compatibility: " + checks + " transport, MP3 validation and installed-method checks passed.");
         if(args.length>0) {
             Path decoded=SoundCloudAac.decode(Path.of(args[0]),args.length>1?Long.parseLong(args[1]):0);
@@ -85,7 +85,7 @@ public final class EtchedCompatCheck {
                 try(var pcm=gg.moonflower.etched.api.util.WaveDataReader.getAudioInputStream(new BufferedInputStream(Files.newInputStream(decoded)))) {
                     long read=pcm.transferTo(OutputStream.nullOutputStream());
                     if(read!=Files.size(decoded)-44) throw new AssertionError("Etched WAV reader did not read the complete PCM body");
-                    System.out.println("PASS: installed Etched 3.0.4 WAV reader consumed the complete decoded track.");
+                    System.out.println("PASS: installed Etched 5.1.0 WAV reader consumed the complete decoded track.");
                 }
                 System.out.println("PASS: complete live AAC sample decoded and validated as PCM, " + Files.size(decoded) + " bytes");
                 Path corrupt=Files.createTempFile("cc-truncated-aac-", ".mp4");

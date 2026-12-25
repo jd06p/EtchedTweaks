@@ -7,9 +7,9 @@ import gg.moonflower.etched.api.sound.source.AudioSource;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.core.BlockPos;
-import net.minecraftforge.event.TickEvent;
-import net.minecraftforge.event.level.LevelEvent;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.event.level.LevelEvent;
+import net.neoforged.bus.api.SubscribeEvent;
 import net.p3pp3rf1y.sophisticatedcore.upgrades.jukebox.StorageSoundHandler;
 import java.util.*;
 
@@ -20,7 +20,7 @@ public final class EtchedJukeboxClient {
         final EtchedJukeboxNetwork.Playback packet; final TrackData[] tracks;
         StopListeningSound sound; int index; boolean seenActive, waitingForEntity;
         Playback(EtchedJukeboxNetwork.Playback packet) {
-            this.packet = packet; tracks = PlayableRecord.getStackMusic(packet.disc()).orElse(new TrackData[0]);
+            this.packet = packet; tracks = PlayableRecord.getTracks(Minecraft.getInstance().level.registryAccess(), packet.disc()).toArray(TrackData[]::new);
         }
     }
     public static void receive(EtchedJukeboxNetwork.Playback packet) {
@@ -41,7 +41,7 @@ public final class EtchedJukeboxClient {
         if (playback.index >= playback.tracks.length) {
             // Retain the finished session until the server retires it; repeated callbacks cannot advance twice.
             playback.sound = null;
-            EtchedJukeboxNetwork.CHANNEL.sendToServer(new EtchedJukeboxNetwork.Completed(playback.packet.storage(), playback.packet.token()));
+            net.neoforged.neoforge.network.PacketDistributor.sendToServer(new EtchedJukeboxNetwork.Completed(playback.packet.storage(), playback.packet.token()));
             return;
         }
         TrackData track = playback.tracks[playback.index++];
@@ -71,8 +71,8 @@ public final class EtchedJukeboxClient {
     @SubscribeEvent public static void unload(LevelEvent.Unload event) {
         if (event.getLevel().isClientSide()) for (UUID storage : new HashSet<>(PLAYING.keySet())) stop(storage);
     }
-    @SubscribeEvent public static void tick(TickEvent.ClientTickEvent event) {
-        if (event.phase != TickEvent.Phase.END || Minecraft.getInstance().isPaused()) return;
+    @SubscribeEvent public static void tick(ClientTickEvent.Post event) {
+        if (Minecraft.getInstance().isPaused()) return;
         for (Playback playback : new ArrayList<>(PLAYING.values())) {
             if (playback.waitingForEntity) { next(playback); continue; }
             if (playback.sound == null) continue;

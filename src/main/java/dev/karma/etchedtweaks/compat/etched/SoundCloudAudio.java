@@ -2,7 +2,7 @@ package dev.karma.etchedtweaks.compat.etched;
 
 import com.google.gson.*;
 import gg.moonflower.etched.api.sound.download.SoundDownloadSource;
-import gg.moonflower.etched.javazoom.jl.decoder.*;
+import javazoom.jl.decoder.*;
 import java.io.*;
 import java.net.*;
 import java.nio.charset.StandardCharsets;
@@ -68,20 +68,20 @@ public final class SoundCloudAudio {
                 else if (line.startsWith("#EXT-X-MAP:")) {
                     var match=java.util.regex.Pattern.compile("(?:^|,)URI=\"([^\"]+)\"").matcher(line.substring(11));
                     if(!match.find() || line.contains("BYTERANGE=") || segments>0) throw new IOException("Unsupported SoundCloud initialization map");
-                    String map=new URL(base,match.group(1)).toString();
+                    String map=URI.create(base.toExternalForm()).resolve(match.group(1)).toString();
                     if(initialization!=null && !initialization.equals(map)) throw new IOException("Changing SoundCloud initialization map");
-                    if(initialization==null) { initialization=map; urls.add(new URL(map)); }
+                    if(initialization==null) { initialization=map; urls.add(URI.create(map).toURL()); }
                 }
                 else if (line.startsWith("#EXT-X-BYTERANGE:") || line.startsWith("#EXT-X-STREAM-INF:"))
                     throw new IOException("Unsupported SoundCloud media playlist layout");
-                else if (!line.isEmpty() && !line.startsWith("#")) { urls.add(new URL(base, line)); segments++; }
+                else if (!line.isEmpty() && !line.startsWith("#")) { urls.add(URI.create(base.toExternalForm()).resolve(line).toURL()); segments++; }
             }
         }
         if (!header || !end || segments==0) throw new IOException("Incomplete SoundCloud playlist");
         return urls;
     }
 
-    public static Path download(List<URL> urls, Proxy proxy, long expectedMillis) throws IOException {
+    public static Path download(Collection<URL> urls, Proxy proxy, long expectedMillis) throws IOException {
         Path file = Files.createTempFile("etchedtweaks-soundcloud-", ".mp3");
         boolean success = false;
         try {
@@ -138,7 +138,7 @@ public final class SoundCloudAudio {
             Bitstream bits = new Bitstream(input); Decoder decoder = new Decoder();
             try {
                 for (Header header; (header = bits.readFrame()) != null;) {
-                    decoder.decodeFrame(header, bits); duration += header.ms_per_frame(); frames++; bits.closeFrame();
+                    decoder.decodeFrame(header, bits); duration += header.msPerFrame(); frames++; bits.closeFrame();
                 }
             } finally { bits.close(); }
         } catch (Exception e) { throw new IOException("SoundCloud audio failed MP3 validation", e); }

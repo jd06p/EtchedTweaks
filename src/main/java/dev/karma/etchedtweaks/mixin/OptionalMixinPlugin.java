@@ -1,6 +1,6 @@
 package dev.karma.etchedtweaks.mixin;
 
-import net.minecraftforge.fml.loading.LoadingModList;
+import net.neoforged.fml.loading.LoadingModList;
 import org.objectweb.asm.tree.ClassNode;
 import org.spongepowered.asm.mixin.extensibility.IMixinConfigPlugin;
 import org.spongepowered.asm.mixin.extensibility.IMixinInfo;
@@ -12,7 +12,7 @@ public final class OptionalMixinPlugin implements IMixinConfigPlugin {
     public void onLoad(String mixinPackage) {}
     public String getRefMapperConfig() { return null; }
     public boolean shouldApplyMixin(String target, String mixin) {
-        if (mixin.endsWith("JukeboxUpgradeLimitMixin") || mixin.endsWith("StorageSoundAccessor") || mixin.endsWith("StorageSoundStopMixin"))
+        if (mixin.endsWith("NativeEtchedDiscHandlerMixin") || mixin.endsWith("JukeboxUpgradeLimitMixin") || mixin.endsWith("StorageSoundAccessor") || mixin.endsWith("StorageSoundStopMixin"))
             return LoadingModList.get().getModFileById("sophisticatedbackpacks") != null
                     && LoadingModList.get().getModFileById("sophisticatedcore") != null;
         return true;

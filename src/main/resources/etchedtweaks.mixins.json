@@ -3,9 +3,8 @@
   "minVersion": "0.8",
   "package": "dev.karma.etchedtweaks.mixin",
   "plugin": "dev.karma.etchedtweaks.mixin.OptionalMixinPlugin",
-  "compatibilityLevel": "JAVA_17",
-  "refmap": "etchedtweaks.refmap.json",
-  "mixins": ["etched.SoundCloudSourceMixin", "etched.EtchingRetryMixin", "etched.JukeboxUpgradeLimitMixin", "etched.StorageSoundAccessor", "etched.StorageSoundStopMixin"],
+  "compatibilityLevel": "JAVA_21",
+  "mixins": ["etched.SoundCloudSourceMixin", "etched.EtchingRetryMixin", "etched.NativeEtchedDiscHandlerMixin", "etched.StorageSoundAccessor", "etched.StorageSoundStopMixin", "etched.JukeboxUpgradeLimitMixin"],
   "client": ["etched.SoundCloudPlaybackMixin", "etched.SoundCloudPreparedMixin", "etched.SoundCloudChannelMixin"],
   "injectors": { "defaultRequire": 1 }
 }

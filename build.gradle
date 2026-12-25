@@ -1,57 +1,123 @@
 plugins {
-    id 'net.minecraftforge.gradle' version '6.0.54'
-    id 'org.spongepowered.mixin' version '0.7-SNAPSHOT'
+    id 'java-library'
+    id 'net.neoforged.moddev' version '2.0.151'
 }
-version = '1.0.0'
-group = 'dev.karma.etchedtweaks'
-base { archivesName = 'etchedtweaks' }
-java.toolchain.languageVersion = JavaLanguageVersion.of(17)
+
+version = mod_version
+group = mod_group_id
+base { archivesName = 'etchedtweaks-1.21.1' }
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
 sourceSets.main.java.srcDir 'vendor/jaad-src'
 if (project.hasProperty('smoke')) sourceSets.main.java.srcDir 'src/smoke/java'
-repositories {
-    flatDir { dirs 'libs' }
-    maven { url = 'https://repo.spongepowered.org/repository/maven-public/' }
-    mavenCentral()
+
+def compatibilityProfile = providers.gradleProperty('compatProfile').getOrElse('etched')
+if (!(compatibilityProfile in ['etched', 'core', 'backpacks'])) {
+    throw new GradleException('compatProfile must be etched, core or backpacks')
 }
-minecraft {
-    mappings channel: 'official', version: '1.20.1'
-    copyIdeResources = true
+
+neoForge {
+    version = project.neo_version
     runs {
-        client { workingDirectory project.file('run'); mods { etchedtweaks { source sourceSets.main } } }
-        server { workingDirectory project.file('run'); args '--nogui'; mods { etchedtweaks { source sourceSets.main } } }
+        client { client() }
+        server {
+            server()
+            programArgument '--nogui'
+        }
+        configureEach {
+            gameDirectory = project.file('run-' + compatibilityProfile)
+            logLevel = org.slf4j.event.Level.INFO
+            if (project.hasProperty('smoke')) systemProperty 'etchedtweaks.smoke.profile', compatibilityProfile
+        }
+    }
+    mods {
+        etchedtweaks { sourceSet(sourceSets.main) }
     }
 }
-dependencies {
-    minecraft 'net.minecraftforge:forge:1.20.1-47.4.10'
-    compileOnly files('libs/etched-3.0.4.jar', 'libs/sophisticatedcore-1.20.1-1.3.74.2217.jar')
-    testImplementation files('libs/etched-3.0.4.jar', 'libs/sophisticatedcore-1.20.1-1.3.74.2217.jar')
-    annotationProcessor 'org.spongepowered:mixin:0.8.5:processor'
-    // Development launches only; these mods are never bundled into the output JAR.
-    if (project.hasProperty('smoke')) {
-        runtimeOnly fg.deobf('reference:etched:3.0.4')
-        if (project.property('smoke') in ['with', 'storage']) {
-            runtimeOnly fg.deobf('reference:sophisticatedcore:1.20.1-1.3.74.2217')
-            runtimeOnly fg.deobf('reference:sophisticatedbackpacks:1.20.1-3.24.63.2044')
-            if (project.property('smoke') == 'storage') runtimeOnly fg.deobf('reference:sophisticatedstorage:1.20.1-1.4.79.2056')
+
+configurations { runtimeClasspath.extendsFrom localRuntime }
+def extractEtchedCodec = tasks.register('extractEtchedCodec') {
+    inputs.file("libs/etched-${etched_version}.jar")
+    outputs.file(layout.buildDirectory.file('codec/jlayer-1.0.3.jar'))
+    doLast {
+        copy {
+            from zipTree(file("libs/etched-${etched_version}.jar"))
+            include 'META-INF/jarjar/jlayer-1.0.3.jar'
+            eachFile { path = name }
+            includeEmptyDirs = false
+            into layout.buildDirectory.dir('codec')
         }
     }
 }
-mixin { add sourceSets.main, 'etchedtweaks.refmap.json'; config 'etchedtweaks.mixins.json' }
-tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8'; options.release = 17 }
-jar {
-    manifest.attributes('MixinConfigs': 'etchedtweaks.mixins.json', 'Implementation-Version': project.version)
-    from('vendor/JAAD-NOTICE.txt') { into 'META-INF' }
-    from('LICENSE') { into 'META-INF' }
-    finalizedBy 'reobfJar'
+def etchedCodec = files(layout.buildDirectory.file('codec/jlayer-1.0.3.jar')).builtBy(extractEtchedCodec)
+def nativeOs = System.getProperty('os.name').toLowerCase(Locale.ROOT)
+def armNative = System.getProperty('os.arch').contains('aarch64') || System.getProperty('os.arch').contains('arm64')
+def nativeClassifier = nativeOs.contains('win') ? 'natives-windows' : nativeOs.contains('mac') ? 'natives-macos' : 'natives-linux'
+if (armNative) nativeClassifier += '-arm64'
+dependencies {
+    compileOnly etchedCodec
+    testImplementation etchedCodec
+    testImplementation files("libs/etched-${etched_version}.jar", "libs/sophisticatedcore-${core_version}.jar")
+    // Minecraft 1.21.1 uses LWJGL 3.3.3. Natives are test-only, not bundled or added as player dependencies.
+    testRuntimeOnly "org.lwjgl:lwjgl:3.3.3:${nativeClassifier}"
+    testRuntimeOnly "org.lwjgl:lwjgl-openal:3.3.3:${nativeClassifier}"
+    testRuntimeOnly "org.lwjgl:lwjgl-jemalloc:3.3.3:${nativeClassifier}"
+    compileOnly files("libs/etched-${etched_version}.jar",
+            "libs/sophisticatedbackpacks-${backpacks_version}.jar",
+            "libs/sophisticatedcore-${core_version}.jar")
+    localRuntime files("libs/etched-${etched_version}.jar")
+    if (compatibilityProfile in ['core', 'backpacks']) localRuntime files("libs/sophisticatedcore-${core_version}.jar")
+    if (compatibilityProfile == 'backpacks') localRuntime files("libs/sophisticatedbackpacks-${backpacks_version}.jar")
 }
-['EtchedCompat', 'JukeboxPlayback', 'SoundCloudPns', 'OptionalIsolation'].each { checkName ->
-    tasks.register('verify' + checkName, JavaExec) {
+
+tasks.register('verifyTargetArtifacts') {
+    inputs.file('target-artifacts.json')
+    inputs.files(fileTree('libs') { include '*.jar' })
+    doLast {
+        def artifacts = new groovy.json.JsonSlurper().parse(file('target-artifacts.json'))
+        artifacts.each { artifact ->
+            def reference = file('libs/' + artifact.filename)
+            if (!reference.isFile()) throw new GradleException('Missing exact reference: ' + reference)
+            def actual = java.security.MessageDigest.getInstance('SHA-512').digest(reference.bytes).encodeHex().toString()
+            if (actual != artifact.sha512) throw new GradleException('Reference checksum mismatch: ' + artifact.filename)
+        }
+        logger.lifecycle('Verified exact Etched, Backpacks and Core release SHA-512 hashes.')
+    }
+}
+
+var generateModMetadata = tasks.register('generateModMetadata', ProcessResources) {
+    def properties = [mod_id: mod_id, mod_name: mod_name, mod_version: mod_version,
+                      mod_license: mod_license, minecraft_version: minecraft_version,
+                      neo_version: neo_version, etched_version: etched_version]
+    inputs.properties(properties)
+    expand(properties)
+    from 'src/main/templates'
+    into 'build/generated/sources/modMetadata'
+}
+sourceSets.main.resources.srcDir(generateModMetadata)
+neoForge.ideSyncTask(generateModMetadata)
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.release = 21
+    dependsOn 'verifyTargetArtifacts'
+}
+tasks.named('check') { dependsOn 'verifyTargetArtifacts' }
+tasks.named('jar') {
+    from('LICENSE') { into 'META-INF' }
+    from('vendor/JAAD-NOTICE.txt') { into 'META-INF' }
+    manifest.attributes('Implementation-Version': project.version)
+}
+sourceSets.test.compileClasspath += sourceSets.main.compileClasspath
+sourceSets.test.runtimeClasspath += sourceSets.main.compileClasspath
+['EtchedCompat', 'JukeboxPlayback', 'SoundCloudPns', 'OptionalIsolation'].each { name ->
+    tasks.register('verify' + name, JavaExec) {
         dependsOn testClasses
         classpath = sourceSets.test.runtimeClasspath
-        mainClass = 'dev.karma.etchedtweaks.compat.etched.' + checkName + 'Check'
-        if (checkName == 'EtchedCompat' && project.hasProperty('soundCloudFixture')) {
+        javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(21) }
+        mainClass = 'dev.karma.etchedtweaks.compat.etched.' + name + 'Check'
+        if (name == 'EtchedCompat' && project.hasProperty('soundCloudFixture'))
             args project.property('soundCloudFixture'), project.findProperty('soundCloudDuration') ?: '0'
-        }
     }
 }
 tasks.named('check') { dependsOn 'verifyEtchedCompat', 'verifyJukeboxPlayback', 'verifySoundCloudPns', 'verifyOptionalIsolation' }
+// These inherited regression programs are executable checks, not JUnit test methods.
+tasks.named('test') { failOnNoDiscoveredTests = false }

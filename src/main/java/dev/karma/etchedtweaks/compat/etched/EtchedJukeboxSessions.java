@@ -4,11 +4,12 @@ import dev.karma.etchedtweaks.mixin.etched.StorageSoundAccessor;
 import net.minecraft.server.level.*;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.event.TickEvent;
-import net.minecraftforge.event.server.ServerStoppedEvent;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
-import net.minecraftforge.network.PacketDistributor;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
+import net.neoforged.neoforge.event.server.ServerStoppedEvent;
+import net.neoforged.neoforge.event.level.LevelEvent;
+import net.neoforged.bus.api.SubscribeEvent;
+
+import net.neoforged.neoforge.network.PacketDistributor;
 import net.p3pp3rf1y.sophisticatedcore.upgrades.jukebox.ServerStorageSoundHandler;
 import java.util.*;
 
@@ -20,6 +21,7 @@ public final class EtchedJukeboxSessions {
         final ServerLevel level; final UUID storage, token = UUID.randomUUID(); final ItemStack disc;
         final int entityId; final Set<UUID> listeners = new HashSet<>(); final Set<UUID> finished = new HashSet<>();
         Vec3 position;
+        Runnable completion;
         Session(ServerLevel level, UUID storage, ItemStack disc, Vec3 position, int entityId) {
             this.level = level; this.storage = storage; this.disc = disc.copy(); this.position = position; this.entityId = entityId;
         }
@@ -28,7 +30,8 @@ public final class EtchedJukeboxSessions {
         ServerStorageSoundHandler.stopPlayingDisc(level, position, storage);
         Session session = new Session(level, storage, disc, position, entityId);
         SESSIONS.put(storage, session);
-        ServerStorageSoundHandler.putSoundInfo(level, storage, () -> { stop(level, storage); callback.run(); }, position, Long.MAX_VALUE);
+        session.completion = () -> { stop(level, storage); callback.run(); };
+        ServerStorageSoundHandler.putSoundInfo(level, storage, session.completion, position, Long.MAX_VALUE);
         update(session);
     }
     public static void stop(ServerLevel level, UUID storage) {
@@ -41,7 +44,7 @@ public final class EtchedJukeboxSessions {
         }
     }
     private static void send(ServerPlayer player, Session session, ItemStack stack) {
-        EtchedJukeboxNetwork.CHANNEL.send(PacketDistributor.PLAYER.with(() -> player),
+        PacketDistributor.sendToPlayer(player,
                 new EtchedJukeboxNetwork.Playback(session.storage, session.token, stack, session.position, session.entityId));
     }
     public static void complete(ServerPlayer player, UUID storage, UUID token) {
@@ -75,11 +78,18 @@ public final class EtchedJukeboxSessions {
         }
         finishIfReady(session);
     }
-    @SubscribeEvent public static void tick(TickEvent.ServerTickEvent event) {
-        if (event.phase == TickEvent.Phase.END) for (Session session : new ArrayList<>(SESSIONS.values())) update(session);
+    @SubscribeEvent public static void tick(ServerTickEvent.Post event) {
+        for (Session session : new ArrayList<>(SESSIONS.values())) update(session);
     }
     @SubscribeEvent public static void stopped(ServerStoppedEvent event) {
         for (Session session : new ArrayList<>(SESSIONS.values())) StorageSoundAccessor.etchedtweaks$finish(session.level, session.storage, false);
         SESSIONS.clear();
+    }
+    @SubscribeEvent public static void unloaded(LevelEvent.Unload event) {
+        if (!(event.getLevel() instanceof ServerLevel level)) return;
+        for (Session session : new ArrayList<>(SESSIONS.values())) if (session.level == level) {
+            StorageSoundAccessor.etchedtweaks$finish(level, session.storage, false);
+            stop(level, session.storage);
+        }
     }
 }

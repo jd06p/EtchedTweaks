@@ -1,16 +1,14 @@
 package dev.karma.etchedtweaks.compat.etched;
 
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.common.MinecraftForge;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.ModList;
-import net.minecraftforge.fml.common.Mod;
-import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
+import dev.karma.etchedtweaks.EtchedTweaks;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
 
-@Mod.EventBusSubscriber(modid="etchedtweaks", value=Dist.CLIENT, bus=Mod.EventBusSubscriber.Bus.MOD)
 public final class EtchedClientRegistration {
-    @SubscribeEvent public static void setup(FMLClientSetupEvent event) {
-        if (ModList.get().isLoaded("sophisticatedbackpacks") && ModList.get().isLoaded("sophisticatedcore"))
-            event.enqueueWork(() -> MinecraftForge.EVENT_BUS.register(EtchedJukeboxClient.class));
+    public static void register(IEventBus modBus) { modBus.addListener(EtchedClientRegistration::setup); }
+    private static void setup(FMLClientSetupEvent event) {
+        if (EtchedTweaks.backpacksAvailable())
+            event.enqueueWork(() -> NeoForge.EVENT_BUS.register(EtchedJukeboxClient.class));
     }
 }

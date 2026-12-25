@@ -1,2 +1,6 @@
-pluginManagement { repositories { maven { url = 'https://maven.minecraftforge.net' }; maven { url = 'https://repo.spongepowered.org/repository/maven-public/' }; gradlePluginPortal(); mavenCentral() } }
-rootProject.name = 'EtchedTweaks'
+pluginManagement {
+    repositories {
+        gradlePluginPortal()
+    }
+}
+rootProject.name = 'EtchedTweaks-NeoForge'

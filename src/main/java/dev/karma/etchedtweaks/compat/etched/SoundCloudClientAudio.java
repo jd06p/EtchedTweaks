@@ -4,7 +4,7 @@ import gg.moonflower.etched.api.sound.source.AudioSource;
 import gg.moonflower.etched.api.util.DownloadProgressListener;
 import gg.moonflower.etched.common.sound.download.SoundCloudSource;
 import net.minecraft.client.Minecraft;
-import net.minecraft.util.HttpUtil;
+import net.minecraft.Util;
 import org.apache.commons.codec.digest.DigestUtils;
 import java.io.IOException;
 import java.net.Proxy;
@@ -54,7 +54,7 @@ public final class SoundCloudClientAudio {
                 throw new CompletionException("SoundCloud download failed validation", e);
             }
             finally { if (downloaded != null) try { Files.deleteIfExists(downloaded); } catch (IOException ignored) {} }
-        }, HttpUtil.DOWNLOAD_EXECUTOR));
+        }, Util.nonCriticalIoPool()));
         request.whenComplete((path, error) -> REQUESTS.remove(url, request));
         return request.thenApply(file -> (AudioSource) () -> {
             try { return CompletableFuture.completedFuture(Files.newInputStream(file)); }
